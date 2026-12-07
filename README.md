@@ -1,6 +1,6 @@
 # kittu-channel-linear
 
-A channel plugin for Kittu: Linear's agent sessions in, a task's lines out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions).
+A channel plugin for Kittu: Linear's agent sessions in, each task's progress back out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions).
 
 It also offers Kittu's core:
 
@@ -47,7 +47,7 @@ The workspace's line in Kittu's config is `linear <organization id> slug=<url ke
    ```
    The line's order matters: the first installed channel that offers a capability (code host, tracker, owner DM, chat home check) is the one the core uses.
 2. **Install.** `bash scripts/plugins.sh --lock hub/channels.lock --dir hub/channels --registry` installs it at that commit into `hub/channels/linear/` and regenerates `hub/channels/registry.gen.ts`. `bash scripts/ci.sh` and the Worker's deploy script do this themselves; a deploy installs pinned commits only.
-3. **Secrets and vars** (below) on the Worker, and the webhook URL `https://<your Worker>/linear-webhook` in the linear app's settings.
+3. **Secrets and vars** (above) on the Worker, and the webhook URL `https://<your Worker>/linear-webhook` in the Linear app's settings.
 4. **Before the commit is pushed**, Kittu's gate can take it from a local clone: `KITTU_PLUGIN_SRC=linear=<path of this clone> bash scripts/ci.sh`.
 
 ## Develop

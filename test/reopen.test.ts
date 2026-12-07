@@ -10,12 +10,12 @@ const NOW = Date.parse("2026-11-12T12:00:00.000Z");
 
 const change = (id: string, createdAt: string, toType = "started", actor = "human"): Change => ({ id, createdAt, actor: { id: actor }, fromState: { type: "started" }, toState: { type: toType } });
 const issue = (n: number, o: { type?: string; name?: string; history?: Change[]; updatedAt?: string } = {}): ReopenIssue => ({
-  id: `id${n}`, identifier: `CYR-${n}`, updatedAt: o.updatedAt ?? AFTER, state: { type: o.type ?? "started", name: o.name ?? "In Progress" }, history: { nodes: o.history ?? [change(`h${n}`, AFTER)] },
+  id: `id${n}`, identifier: `DEV-${n}`, updatedAt: o.updatedAt ?? AFTER, state: { type: o.type ?? "started", name: o.name ?? "In Progress" }, history: { nodes: o.history ?? [change(`h${n}`, AFTER)] },
 });
 const session = (n: number, status: string, updatedAt = SESSION_END, createdAt = "2026-10-20T08:00:00.000Z", id = `s${n}`): Session => ({ id, status, updatedAt, createdAt, issue: { id: `id${n}` } });
 const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
 
-describe("decide (the rules of kittu-catchup.mjs)", () => {
+describe("decide (the reopen rules)", () => {
   const d = (i: ReopenIssue, ss: Session[], o: { truncated?: boolean; marked?: string } = {}) => decide(i, groupSessions(ss).get(i.id) ?? [], { me: ME, now: NOW, truncated: false, ...o });
   const skip = (why: string) => ({ act: "skip", why });
 

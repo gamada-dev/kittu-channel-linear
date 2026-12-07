@@ -15,7 +15,7 @@ const NOW = Date.parse("2026-11-12T12:00:00.000Z");
 
 const change = (id: string, createdAt: string, toType = "started", actor = "human"): Change => ({ id, createdAt, actor: { id: actor }, fromState: { type: "started" }, toState: { type: toType } });
 const issue = (n: number, o: { type?: string; name?: string; history?: Change[]; updatedAt?: string } = {}): ReopenIssue => ({
-  id: `id${n}`, identifier: `CYR-${n}`, updatedAt: o.updatedAt ?? AFTER, state: { type: o.type ?? "started", name: o.name ?? "In Progress" }, history: { nodes: o.history ?? [change(`h${n}`, AFTER)] },
+  id: `id${n}`, identifier: `DEV-${n}`, updatedAt: o.updatedAt ?? AFTER, state: { type: o.type ?? "started", name: o.name ?? "In Progress" }, history: { nodes: o.history ?? [change(`h${n}`, AFTER)] },
 });
 const session = (n: number, status: string, updatedAt = SESSION_END, createdAt = "2026-10-20T08:00:00.000Z", id = `s${n}`): Session => ({ id, status, updatedAt, createdAt, issue: { id: `id${n}` } });
 const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
@@ -51,7 +51,7 @@ const ON = {
   GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: "pem",
   LINEAR_CLIENT_ID__ALPHA: "cj", LINEAR_CLIENT_SECRET__ALPHA: "sj", LINEAR_CLIENT_ID__BETA: "cg", LINEAR_CLIENT_SECRET__BETA: "sg",
 };
-/** A route (since phase 3 the only route a ticket's team has). */
+/** A route (the only kind of route a ticket's team has). */
 const route = (name: string, full: string, workspace: string, team: string) => fakeRoute(name, workspace, team, full, { required: [] });
 
 let logs: string[];
@@ -105,17 +105,17 @@ const creates = (): { token: string; issue: string }[] =>
   calls.filter((c) => c.url === LINEAR_GRAPHQL && c.body.includes("agentSessionCreateOnIssue")).map((c) => ({ token: c.headers.get("authorization")!.slice(7), issue: JSON.parse(c.body).variables.input.issueId }));
 const posted = () => calls.filter((c) => c.url === LINEAR_GRAPHQL && c.body.includes("agentActivityCreate")).map((c) => JSON.parse(c.body).variables.input as { agentSessionId: string; content: { type: string; body: string } });
 
-/** A task of the code repo the retired link ran (runner NULL): what is left of one from phase 3 on. */
+/** A task of the code repo the retired link ran (runner NULL): an old task from before runners. */
 const linkTask = (r: { state: { db: { exec: (q: string) => void } } }, title = "t") =>
   r.state.db.exec(`INSERT INTO task (seq, id, title, text, criteria, repo, base, phase, phase_at, created_at, kind) VALUES (1, 'sv-1', '${title}', 'x', '[]', '${CODE}', 'main', 'queued', 1, 1, 'code')`);
 
-/** `learned`: the workspaces whose first pass already learned (§6.2 of docs/channel-plugins-design.md); both by default, so a run acts. */
+/** `learned`: the workspaces whose first pass already learned; both by default, so a run acts. */
 function rig(env: Partial<typeof ON> & Record<string, string> = {}, learned = ["alpha", "beta"]) {
   const { hub, state, env: hubEnv } = makeHub({ ...ON, ...env });
   for (const ws of learned) state.db.prepare("INSERT INTO meta (key, value) VALUES (?, '1')").run(`reopen_learned:${ws}`);
   seedConfig(state, {
     workspaces: [{ name: "alpha", channels: chans("org-j", null), chat: null }, { name: "beta", channels: chans("org-g", null), chat: null }],
-    routes: [route("kittu", CODE, "alpha", "CYR"), route("b", "acme/b", "beta", "GAM")],
+    routes: [route("kittu", CODE, "alpha", "DEV"), route("b", "acme/b", "beta", "GAM")],
   });
   const gh = new FakeGitHub();
   hub.svDeps = { code: codeRef(() => gh), dm: async () => {}, limits: async () => ({ maxThreads: 1, costCap: 10, proactive: false }) };
@@ -143,7 +143,7 @@ describe("the hub's reopen run", () => {
     expect(r.state.alarm).not.toBeNull();
     expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "thought", body: "Kittu took this; task sv-1." } }]);
     const filter = JSON.parse(calls.find((c) => c.body.includes("issues("))!.body).variables.filter;
-    expect(filter).toEqual({ team: { key: { in: ["CYR"] } }, state: { type: { in: ["started", "unstarted"] } }, delegate: { id: { eq: ME } } });
+    expect(filter).toEqual({ team: { key: { in: ["DEV"] } }, state: { type: { in: ["started", "unstarted"] } }, delegate: { id: { eq: ME } } });
     // one log line, counts only
     expect(logs.filter((l) => l.includes('"reopen"'))).toEqual([JSON.stringify({ reopen: counts })]);
     for (const t of ["tok-cj", "tok-cg"]) expect(logs.join("\n")).not.toContain(t);
@@ -301,7 +301,7 @@ describe("the hub's reopen run", () => {
     worlds.beta.sessions = [session(2, "complete")];
     await r.run();
     const filters = calls.filter((c) => c.body.includes("issues(")).map((c) => [c.headers.get("authorization"), JSON.parse(c.body).variables.filter.team.key.in, JSON.parse(c.body).variables.filter.delegate.id.eq]);
-    expect(filters).toEqual([["Bearer tok-cj", ["CYR"], ME], ["Bearer tok-cg", ["GAM"], "me2"]]);
+    expect(filters).toEqual([["Bearer tok-cj", ["DEV"], ME], ["Bearer tok-cg", ["GAM"], "me2"]]);
     expect(creates()).toEqual([{ token: "tok-cj", issue: "id1" }, { token: "tok-cg", issue: "id2" }]);
   });
 
@@ -331,7 +331,7 @@ describe("the hub's reopen run", () => {
   it("teams come from the D1 config: a workspace without a route is not queried", async () => {
     const r = rig();
     // the beta workspace leaves the config: it has no team left, so it is not queried for issues
-    r.state.db.exec("UPDATE version SET rendered = 'workspace alpha\nlinear alpha\nroute a=CYR fake acme/kittu\n'");
+    r.state.db.exec("UPDATE version SET rendered = 'workspace alpha\nlinear alpha\nroute a=DEV fake acme/kittu\n'");
     J().issues = [];
     await r.run();
     expect(calls.filter((c) => c.body.includes("issues(")).map((c) => c.headers.get("authorization"))).toEqual(["Bearer tok-cj"]);
@@ -345,7 +345,7 @@ describe("the hub's reopen run", () => {
       J().sessions = [session(1, "complete")];
     };
 
-    it("phase 3: an old link task's open pull request never holds a re-delegation: GitHub is not read and a new runner task starts, whatever its PR state", async () => {
+    it("an old link task's open pull request never holds a re-delegation: GitHub is not read and a new runner task starts, whatever its PR state", async () => {
       for (const prNumber of [5, null]) {
         calls.length = 0;
         const r = rig();
@@ -365,7 +365,7 @@ describe("the hub's reopen run", () => {
       expect(await r.run()).toMatchObject({ reopened: 1 });
     });
 
-    it("a runner task: the PR watch's row decides (no GitHub read); open answers the fixed reply with the `kittu:` line, merged opens a new session (D4 of docs/kittu-coordinator-design.md)", async () => {
+    it("a runner task: the PR watch's row decides (no GitHub read); open answers the fixed reply with the `kittu:` line, merged opens a new session", async () => {
       for (const state of ["open", "no-access", "merged", "unread"]) {
         calls.length = 0;
         const r = rig();
@@ -408,7 +408,7 @@ describe("the watcher and the webhook for its own session", () => {
   const hook = async (r: Rig, o: { session: string; context?: string | null; issue?: string }) => {
     const j = {
       type: "AgentSessionEvent", action: "created", organizationId: "org-j", webhookTimestamp: String(NOW),
-      agentSession: { id: o.session, issue: { id: o.issue ?? "id1", identifier: "CYR-1", title: "Fix it" } },
+      agentSession: { id: o.session, issue: { id: o.issue ?? "id1", identifier: "DEV-1", title: "Fix it" } },
       ...(o.context === null ? {} : { promptContext: o.context ?? "do the thing" }),
     };
     const body = JSON.stringify(j);
@@ -477,7 +477,7 @@ describe("the watcher and the webhook for its own session", () => {
       if (minutesAgoMarker !== null) r.state.db.prepare("INSERT INTO reopen (issue_id, marker, phase, ws, at) VALUES ('id1','h1','done','alpha',?)").run(NOW - minutesAgoMarker * 60_000);
       return r;
     };
-    // (noident went with the link runner in phase 3: a route takes no ident-pattern)
+    // (a route takes no ident-pattern)
     it("no route", async () => {
       const quiet = withMarker(rig(), 1);
       expect((await hook(quiet, { session: "s1", context: null })).notes).toEqual([]);
@@ -525,7 +525,7 @@ describe("wiring", () => {
     await Promise.all(on.state.pending);
     expect(ranAt()).toHaveLength(1);
     const first = ranAt();
-    on.hub.env.GITHUB_APP_PRIVATE_KEY = "";
+    on.hub.env.ALLOWED_EMAIL = "";
     await on.hub.tick(Date.now() + 10 * 60_000);
     await Promise.all(on.state.pending);
     expect(ranAt()).toEqual(first);
@@ -536,7 +536,7 @@ describe("wiring", () => {
   });
 });
 
-describe("learn mode: a workspace's first pass on a new store (docs/channel-plugins-design.md §6.2)", () => {
+describe("learn mode: a workspace's first pass on a new store", () => {
   const learned = (r: Rig) => r.q<{ key: string }>("SELECT key FROM meta WHERE key LIKE 'reopen_learned:%' ORDER BY key").map((m) => m.key);
 
   it("with more than five delegated issues the first pass writes each issue's own marker (no cap), opens no session and posts nothing; the second pass acts only on a change made after it", async () => {

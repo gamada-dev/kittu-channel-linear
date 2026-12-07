@@ -6,7 +6,7 @@
 import type { ChannelEvent, Env, Host } from "./channel-contract.ts";
 import { linearApp } from "./client.ts";
 
-/** A Linear issue identifier (CYR-7); group 1 is the team key. */
+/** A Linear issue identifier (DEV-7); group 1 is the team key. */
 const ISSUE_ID_RE = /^([A-Z][A-Z0-9]*)-[0-9]{1,9}$/;
 const KIND = "linear";
 export const REOPEN_EVERY_MS = 5 * 60_000;
@@ -32,9 +32,9 @@ export const LOST_MS = 30 * 60_000;
 export const REOPEN_MAX = 5;
 /** Markers kept (newest first). */
 export const MARKERS_KEEP = 500;
-/** The one fixed reply (a `response`: it ends the session) a reopened ticket whose pull request is still open gets (design retire-vm S1): no round, no new task. */
+/** The one fixed reply (a `response`: it ends the session) a reopened ticket whose pull request is still open gets: no round, no new task. */
 export const PR_OPEN_TEXT = "The pull request is still open: request changes there, or close it and move the ticket again.";
-/** The same for a task on a runner (D4 of docs/kittu-coordinator-design.md): its PR is often opened from M's own account, where GitHub allows no "Request changes". */
+/** The same for a task on a runner: its PR is often opened from the owner's own account, where GitHub allows no "Request changes". */
 export const PR_OPEN_RUNNER_TEXT = `${PR_OPEN_TEXT} On a pull request opened from your own account, review with a comment starting \`kittu:\`.`;
 
 export interface Session {
@@ -119,7 +119,7 @@ const one = (host: Host, q: string, ...p: unknown[]): Record<string, unknown> | 
 
 /** One run of the watch: for each Linear workspace the hub serves, opens an agent session itself on the delegated issues a human moved back after Kittu finished, and the ones whose
  * delegation webhook was lost. Nothing while the hub has no good config. One workspace failing does not stop the other. One log line, counts only; the counts, or null when it did not run.
- * A workspace's first pass on a new store learns (docs/channel-plugins-design.md §6.2): the store starts empty, with no marker, so the lost-delegation rule would open a session on every issue
+ * A workspace's first pass on a new store learns: the store starts empty, with no marker, so the lost-delegation rule would open a session on every issue
  * still delegated to Kittu. Learning writes the marker `decide` returns for each issue it would act on, and nothing else: no session, no post, no budget used (it makes no Linear write).
  * `reopen_learned:<ws>` (meta) is set once that workspace's pass succeeded; a pass that fails learns again next time. */
 export async function reopenCheck(host: Host, env: Env, now = host.now()): Promise<Record<string, number> | null> {

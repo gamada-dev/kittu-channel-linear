@@ -1,6 +1,6 @@
 # Working on kittu-channel-linear (for agents)
 
-A Kittu channel plugin: Linear webhooks in, a task's lines out (see [README.md](README.md)). Public and generic: no instance's ids, organization or team ids, workspace names, URLs, emails or secret-store item names here; tests use made-up values.
+A Kittu channel plugin: Linear webhooks in, and each task's progress posted back to its agent session (see [README.md](README.md)). Public and generic: no instance's ids, organization or team ids, workspace names, URLs, emails or secret-store item names here; tests use made-up values.
 
 | What | Command |
 | --- | --- |

@@ -1,5 +1,5 @@
 // The Linear channel's client: the app token per workspace and the activities, queries and mutations the channel posts.
-// The token is the same production Kittu app's of that workspace, minted with the client-credentials grant. Its scopes are those of Kittu's Linear apps (the former VM agent's) plus `read`: an authorization-code grant's
+// The token is the same production Kittu app's of that workspace, minted with the client-credentials grant. Its scopes are those of Kittu's Linear apps plus `read`: an
 // authorization-code grant always carries read, client credentials do not (without it every read answered FORBIDDEN).
 // Nothing here logs a token, a secret or Linear's text: logs carry steps and HTTP statuses.
 import type { Env, Host } from "./channel-contract.ts";
@@ -17,7 +17,7 @@ export type ActivityType = "thought" | "elicitation" | "action" | "response" | "
 export type ActivityContent = { type: "thought" | "elicitation" | "response" | "error"; body: string } | { type: "action"; action: string; parameter: string; result?: string };
 
 /** The apps' scope plus `read` (an authorization-code grant gets it implicitly, client credentials do not). Linear replaces an app's
- * app-actor credentials in a workspace when the scopes change; a change here needs a migration that drops the cached tokens (v25). */
+ * app-actor credentials in a workspace when the scopes change; a change here needs a migration that drops the cached tokens. */
 export const SCOPES = "read,write,app:assignable,app:mentionable";
 const OAUTH_URL = "https://api.linear.app/oauth/token";
 const GRAPHQL_URL = "https://api.linear.app/graphql";

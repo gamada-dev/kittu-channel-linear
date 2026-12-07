@@ -1,4 +1,4 @@
-// The Linear channel (docs/channel-plugins-design.md §3). Linear's agent-session webhooks: the signature, the body as one ChannelEvent, and the admission of an actor the allow-list refuses
+// The Linear channel. Linear's agent-session webhooks: the signature, the body as one ChannelEvent, and the admission of an actor the allow-list refuses
 // (Kittu's own app user, an active non-guest member of the issue's configured team); a task's lines as activities on its session; the tracker the core's signals raise issues in; and two
 // watches, reopen (./reopen.ts) and the catch-up sweep (./sweep.ts). Nothing here logs a body, a token or a secret.
 import type { ActivityContent } from "./client.ts";
@@ -10,7 +10,7 @@ import { SWEEP_EVERY_MS, sweepCheck } from "./sweep.ts";
 const KIND = "linear";
 /** A delivery signed longer ago than this is stale. On the edge the age is judged at the time the Worker received it, so a delivery that waited in the queue is not. */
 const SKEW_MS = 60_000;
-/** A ticket identifier (CYR-7); group 1 is the team key, the route key. */
+/** A ticket identifier (DEV-7); group 1 is the team key, the route key. */
 const IDENT_RE = /^([A-Z][A-Z0-9]*)-[0-9]{1,9}$/;
 /** How long a team-membership answer is kept (a removed member keeps passing for at most this long). */
 const MEMBER_MEMO_MS = 5 * 60_000;

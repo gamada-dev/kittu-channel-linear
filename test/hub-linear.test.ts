@@ -22,19 +22,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// The two workspaces as the hub's D1 config holds them from phase 3: routes only (a repo or hcproject line still parses, and routes nowhere)
+// The two workspaces as the hub's config holds them: routes only (a repo or hcproject line still parses, and routes nowhere)
 const SPACE = "00000000-0000-4000-8000-000000000001";
 const P = (n: number) => `0f000000-0000-4000-8000-00000000000${n}`;
-const CONF = `max-threads 1\n\nworkspace alpha\nlinear ${TENANT} slug=alpha\nroute kittu=CYR fake acme/kittu workspace=${SPACE} project=${P(1)}\nroute alpha=JUS fake acme/alpha workspace=${SPACE} project=${P(2)}\n\nworkspace beta\nlinear org-g\nroute gamma=GAM fake acme/gamma workspace=${SPACE} project=${P(3)}\n`;
+const CONF = `max-threads 1\n\nworkspace alpha\nlinear ${TENANT} slug=alpha\nroute kittu=DEV fake acme/kittu workspace=${SPACE} project=${P(1)}\nroute alpha=OPS fake acme/alpha workspace=${SPACE} project=${P(2)}\n\nworkspace beta\nlinear org-g\nroute gamma=GAM fake acme/gamma workspace=${SPACE} project=${P(3)}\n`;
 const STATE = parse(CONF).state!;
-const context = (o: { id?: string; description?: string } = {}) => `<issue identifier="${o.id ?? "CYR-7"}">\n<title>Fix it</title>\n<description>${o.description ?? "do the thing"}</description>\n<team name="Cyrus"/>\n</issue>`;
+const context = (o: { id?: string; description?: string } = {}) => `<issue identifier="${o.id ?? "DEV-7"}">\n<title>Fix it</title>\n<description>${o.description ?? "do the thing"}</description>\n<team name="Engineering"/>\n</issue>`;
 const created = (o: { session?: string; issue?: string; id?: string; labels?: string[]; description?: string; org?: string; context?: string | null; action?: string } = {}) => {
   return {
     type: "AgentSessionEvent",
     action: o.action ?? "created",
     organizationId: o.org ?? TENANT,
     webhookTimestamp: Date.now(),
-    agentSession: { id: o.session ?? "sess-1", issue: { id: o.issue ?? "issue-1", identifier: o.id ?? "CYR-7", title: "Fix it", labels: { nodes: (o.labels ?? ["kittu"]).map((name) => ({ name })) } } },
+    agentSession: { id: o.session ?? "sess-1", issue: { id: o.issue ?? "issue-1", identifier: o.id ?? "DEV-7", title: "Fix it", labels: { nodes: (o.labels ?? ["kittu"]).map((name) => ({ name })) } } },
     ...(o.context === null ? {} : { promptContext: o.context ?? context(o) }),
   };
 };
@@ -50,23 +50,23 @@ const route = async (j: object, state = STATE, ws = "alpha") => {
 };
 describe("routing a created session", () => {
   it("routes a created session to the route of its team, whatever labels the issue carries", async () => {
-    expect(await route(created({ id: "JUS-7" }))).toEqual({ title: "JUS-7 Fix it", text: context({ id: "JUS-7" }), route: "alpha", runner: "fake", ws: "alpha", team: "JUS", ident: "JUS-7" });
-    expect(await route(created({ id: "JUS-7" }))).not.toBeNull();
-    expect(await route(created({ id: "JUS-7", labels: ["bug", "other"] }))).not.toBeNull();
+    expect(await route(created({ id: "OPS-7" }))).toEqual({ title: "OPS-7 Fix it", text: context({ id: "OPS-7" }), route: "alpha", runner: "fake", ws: "alpha", team: "OPS", ident: "OPS-7" });
+    expect(await route(created({ id: "OPS-7" }))).not.toBeNull();
+    expect(await route(created({ id: "OPS-7", labels: ["bug", "other"] }))).not.toBeNull();
   });
   it("clips the text to 20 000 characters", async () => {
-    expect((await route(created({ id: "JUS-7", description: "x".repeat(30_000) })))!.text).toHaveLength(20_000);
+    expect((await route(created({ id: "OPS-7", description: "x".repeat(30_000) })))!.text).toHaveLength(20_000);
   });
   it("anything else, or any doubt, is not routable", async () => {
     const no = async (j: object) => expect(await route(j)).toBeNull();
     await no(created({ id: "ENG-7" }));
-    await no(created({ id: "JUSX-7" }));
-    await no(created({ id: "JUS-7", action: "prompted" }));
-    await no(created({ id: "JUS-7", context: null }));
-    await no(created({ id: "JUS-7", context: "" }));
-    await no({ ...created({ id: "JUS-7" }), agentSession: { id: "s", issue: { id: "i", identifier: "JUS-7" } } }); // no title
-    await no({ ...created({ id: "JUS-7" }), agentSession: { id: "s", issue: { identifier: "JUS-7", title: "T" } } }); // no issue id
-    await no({ ...created({ id: "JUS-7" }), type: "Issue" });
+    await no(created({ id: "OPSX-7" }));
+    await no(created({ id: "OPS-7", action: "prompted" }));
+    await no(created({ id: "OPS-7", context: null }));
+    await no(created({ id: "OPS-7", context: "" }));
+    await no({ ...created({ id: "OPS-7" }), agentSession: { id: "s", issue: { id: "i", identifier: "OPS-7" } } }); // no title
+    await no({ ...created({ id: "OPS-7" }), agentSession: { id: "s", issue: { identifier: "OPS-7", title: "T" } } }); // no issue id
+    await no({ ...created({ id: "OPS-7" }), type: "Issue" });
   });
 });
 
@@ -77,14 +77,14 @@ describe("a route", () => {
     const x = of("SV-12", "alpha");
     expect("route" in x && [x.route.name, x.route.kind]).toEqual(["alpha", "fake"]);
     expect(reopenEvent("s", "i1", { identifier: "SV-12", title: "Add it", text: "do it" })).toMatchObject({ title: "SV-12 Add it", text: "do it", routeKey: "SV", origin: { ref: "SV-12" } });
-    expect(of("CYR-1", "alpha")).toEqual({ reason: "no-team-route", team: "CYR" });
+    expect(of("DEV-1", "alpha")).toEqual({ reason: "no-team-route", team: "DEV" });
     expect(of("SV-12", "beta")).toEqual({ reason: "no-team-route", team: "SV" });
   });
 });
 
 describe("the reopen watcher's event (reopen.ts reopenEvent)", () => {
   const of = async (c: { identifier?: string; title?: string; description?: string; context?: string | null }) => {
-    const j = { type: "AgentSessionEvent", action: "created", webhookTimestamp: 5, agentSession: { id: "s", issue: { id: "i1", identifier: c.identifier ?? "JUS-7", title: c.title ?? "Fix  it" } }, ...(c.context === null ? {} : { promptContext: c.context ?? c.description ?? "do it" }) };
+    const j = { type: "AgentSessionEvent", action: "created", webhookTimestamp: 5, agentSession: { id: "s", issue: { id: "i1", identifier: c.identifier ?? "OPS-7", title: c.title ?? "Fix  it" } }, ...(c.context === null ? {} : { promptContext: c.context ?? c.description ?? "do it" }) };
     const fromWebhook = await routed(j);
     const fromIssue = reopenEvent("s", "i1", { identifier: j.agentSession.issue.identifier, title: j.agentSession.issue.title, text: j.promptContext ?? "" });
     const what = (e: ChannelEvent, x: ReturnType<typeof routeOf>) => ({ x, title: e.title, text: e.text, team: e.routeKey, ident: e.origin?.ref });
@@ -96,7 +96,7 @@ describe("the reopen watcher's event (reopen.ts reopenEvent)", () => {
       const [a, b] = await of(c);
       expect(b, JSON.stringify(c).slice(0, 60)).toEqual(a);
     }
-    expect((await of({ title: "  a\n b\t\tc  " }))[1]).toMatchObject({ title: "JUS-7 a b c", team: "JUS", ident: "JUS-7" });
+    expect((await of({ title: "  a\n b\t\tc  " }))[1]).toMatchObject({ title: "OPS-7 a b c", team: "OPS", ident: "OPS-7" });
     expect((await of({ context: null }))[1].x).toEqual({ reason: "no-description" });
   });
 });
@@ -123,7 +123,7 @@ describe("the app token", () => {
     return new LinearApp(state.storage as never, "alpha", "client-id", "client-secret", now);
   };
 
-  it("is minted with the VM agent's scopes plus read by the client-credentials grant", async () => {
+  it("is minted with the apps' scopes plus read by the client-credentials grant", async () => {
     expect(SCOPES).toBe("read,write,app:assignable,app:mentionable");
     mockFetch(linearApi().responder);
     expect(await app(Date.now).token()).toBe("lin_tok_1");
@@ -271,7 +271,7 @@ beforeEach(() => {
   mockFetch(api.responder);
   r = seeded(ON);
 });
-// each workspace's orgs verify only with its own suffixed secret (CYR-88); the default rig signs for alpha
+// each workspace's orgs verify only with its own suffixed secret; the default rig signs for alpha
 const BETA_HOOK = "beta-hook";
 const send = async (j: object, delivery = crypto.randomUUID()) => {
   const body = JSON.stringify(j);
@@ -285,9 +285,9 @@ describe("a routable session", () => {
   it("becomes one task, and the session hears of it inside the request", async () => {
     expect((await send(created())).status).toBe(200);
     await r.done();
-    expect(tasks()).toMatchObject([{ id: "sv-1", title: "CYR-7 Fix it", text: context(), criteria: "[]", repo: "", hc_project: "kittu", runner: "fake", src_kind: "linear", src_ws: "alpha", phase: "queued", src_thread: "sess-1", src_item: "issue-1", src_ref: "CYR-7" }]);
+    expect(tasks()).toMatchObject([{ id: "sv-1", title: "DEV-7 Fix it", text: context(), criteria: "[]", repo: "", hc_project: "kittu", runner: "fake", src_kind: "linear", src_ws: "alpha", phase: "queued", src_thread: "sess-1", src_item: "issue-1", src_ref: "DEV-7" }]);
     expect(r.rows("SELECT kind FROM event")).toEqual([{ kind: "AgentSessionEvent.created" }]);
-    // no connector granted the route's pool is online: the task waits, and its session hears so once (docs/edge-coordinator-design.md 4.3, "The Mac sleeps")
+    // no connector granted the route's pool is online: the task waits, and its session hears so once (the Mac may sleep)
     expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."], ["sess-1", "thought", OFFLINE("kittu")]]);
     expect(r.state.alarm).not.toBeNull(); // the alarm starts it
   });
@@ -346,12 +346,12 @@ function user(o: { id?: string; active?: boolean; guest?: boolean; app?: boolean
 describe("Linear team members pass the allowlist (a configured team, active, not a guest, not an app)", () => {
   const LIST = { ...ON, ALLOWED_ACTORS: "linear:U-listed,slack:UME" };
   const by = (creator: string, o: { session?: string; issue?: string; id?: string } = {}) => ({ ...created(o), agentSession: { ...created(o).agentSession, creator: { id: creator } } });
-  const prompted = (u: string, activity: string) => ({ type: "AgentSessionEvent", action: "prompted", organizationId: TENANT, webhookTimestamp: Date.now(), agentSession: { id: "sess-1", creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "CYR-7" } }, agentActivity: { id: activity, userId: u, body: "approve" } });
+  const prompted = (u: string, activity: string) => ({ type: "AgentSessionEvent", action: "prompted", organizationId: TENANT, webhookTimestamp: Date.now(), agentSession: { id: "sess-1", creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "DEV-7" } }, agentActivity: { id: activity, userId: u, body: "approve" } });
   const memberQueries = () => calls.filter((c) => c.url === LINEAR_GRAPHQL && c.body.includes("teams(filter")).length;
   const ignored = () => r.rows<{ ignored: string | null }>("SELECT ignored FROM event ORDER BY received_at").map((e) => e.ignored);
 
   it("a member of the issue's configured team starts a task and their prompt is let in, and the answer is read once for five minutes", async () => {
-    mockFetch(linearApi(user({ teams: ["CYR"] })).responder);
+    mockFetch(linearApi(user({ teams: ["DEV"] })).responder);
     r = seeded(LIST);
     await send(by("U-m"));
     await send(prompted("U-m", "a1"));
@@ -361,7 +361,7 @@ describe("Linear team members pass the allowlist (a configured team, active, not
     expect(r.rows("SELECT kind FROM event ORDER BY received_at")).toEqual([{ kind: "AgentSessionEvent.created" }, { kind: "AgentSessionEvent.prompted" }]);
     expect(memberQueries()).toBe(1);
     const q = JSON.parse(calls.find((c) => c.body.includes("teams(filter"))!.body).variables;
-    expect(q).toEqual({ id: "U-m", key: "CYR" });
+    expect(q).toEqual({ id: "U-m", key: "DEV" });
     const later = Date.now() + 5 * 60_000 + 1;
     const clock = vi.spyOn(Date, "now").mockReturnValue(later);
     try {
@@ -373,7 +373,7 @@ describe("Linear team members pass the allowlist (a configured team, active, not
   });
 
   it("a reply is judged by its writer: a non-member's prompt on a member's session is refused, a member's stop is honoured", async () => {
-    mockFetch(linearApi((c) => user({ teams: JSON.parse(c.body || "{}").variables?.id === "U-m" ? ["CYR"] : [] })(c)).responder);
+    mockFetch(linearApi((c) => user({ teams: JSON.parse(c.body || "{}").variables?.id === "U-m" ? ["DEV"] : [] })(c)).responder);
     r = seeded(LIST);
     await send(by("U-m"));
     await send(prompted("U-out", "a1"));
@@ -396,7 +396,7 @@ describe("Linear team members pass the allowlist (a configured team, active, not
   });
 
   it("a guest, an inactive user, an app, a member of another team and a member of an unconfigured team are refused", async () => {
-    for (const [o, id] of [[{ guest: true, teams: ["CYR"] }, "CYR-7"], [{ active: false, teams: ["CYR"] }, "CYR-7"], [{ app: true, teams: ["CYR"] }, "CYR-7"], [{ teams: ["JUS"] }, "CYR-7"], [{ teams: ["ENG"] }, "ENG-1"]] as const) {
+    for (const [o, id] of [[{ guest: true, teams: ["DEV"] }, "DEV-7"], [{ active: false, teams: ["DEV"] }, "DEV-7"], [{ app: true, teams: ["DEV"] }, "DEV-7"], [{ teams: ["OPS"] }, "DEV-7"], [{ teams: ["ENG"] }, "ENG-1"]] as const) {
       mockFetch(linearApi(user(o)).responder);
       r = seeded(LIST);
       expect((await send(by("U-x", { id }))).status).toBe(200);
@@ -407,7 +407,7 @@ describe("Linear team members pass the allowlist (a configured team, active, not
   });
 
   it("a mismatched user in Linear's answer is no answer: 500, nothing stored", async () => {
-    mockFetch(linearApi(user({ id: "U-other", teams: ["CYR"] })).responder);
+    mockFetch(linearApi(user({ id: "U-other", teams: ["DEV"] })).responder);
     r = seeded(LIST);
     expect((await send(by("U-x"))).status).toBe(500);
     expect(r.rows("SELECT COUNT(*) AS n FROM event")).toEqual([{ n: 0 }]);
@@ -418,14 +418,14 @@ describe("Linear team members pass the allowlist (a configured team, active, not
     r = seeded(LIST);
     expect((await send(by("U-m"))).status).toBe(500);
     expect(r.rows("SELECT COUNT(*) AS n FROM event")).toEqual([{ n: 0 }]);
-    mockFetch(linearApi(user({ teams: ["CYR"] })).responder);
+    mockFetch(linearApi(user({ teams: ["DEV"] })).responder);
     expect((await send(by("U-m"))).status).toBe(200);
     await r.done();
     expect(tasks()).toHaveLength(1);
   });
 
   it("without the workspace's Linear credentials nobody new is let in and Linear is not asked", async () => {
-    mockFetch(linearApi(user({ teams: ["CYR"] })).responder);
+    mockFetch(linearApi(user({ teams: ["DEV"] })).responder);
     r = seeded({ ...LIST, LINEAR_CLIENT_ID__ALPHA: undefined, LINEAR_CLIENT_SECRET__ALPHA: undefined });
     expect((await send(by("U-m"))).status).toBe(200);
     expect([tasks().length, ignored(), memberQueries()]).toEqual([0, ["actor linear:U-m"], 0]);
@@ -459,7 +459,7 @@ describe("several repositories and workspaces, through the Worker", () => {
     expect(said().filter((x) => !x[2].startsWith("Queued:")).map((x) => x[0])).toEqual(["a", "g"]);
   });
 
-  it("an unreadable config fails the webhook (503, the sender retries): the workspace cannot be resolved, so nothing is accepted (CYR-88)", async () => {
+  it("an unreadable config fails the webhook (503, the sender retries): the workspace cannot be resolved, so nothing is accepted", async () => {
     r = seeded(MULTI);
     r.state.db.exec("DROP TABLE version");
     expect((await send(created())).status).toBe(503);
@@ -476,7 +476,7 @@ describe("later events of a diverted session", () => {
     await send(prompted({ signal: "stop" }));
     await r.done();
     expect(tasks()[0].phase).toBe("cancelled");
-    expect(said().at(-1)).toEqual(["sess-1", "error", 'sv-1 "CYR-7 Fix it" was cancelled.']);
+    expect(said().at(-1)).toEqual(["sess-1", "error", 'sv-1 "DEV-7 Fix it" was cancelled.']);
   });
 
   it("the issue's unassign notification cancels it at once, an active task too, and the session is told", async () => {
@@ -485,7 +485,7 @@ describe("later events of a diverted session", () => {
     await send({ type: "AppUserNotification", action: "issueUnassignedFromYou", organizationId: TENANT, webhookTimestamp: Date.now(), notification: { issue: { id: "issue-1" } } });
     await r.done();
     expect(tasks()[0]).toMatchObject({ phase: "cancelled" });
-    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."], ["sess-1", "error", 'sv-1 "CYR-7 Fix it" was cancelled.']]);
+    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."], ["sess-1", "error", 'sv-1 "DEV-7 Fix it" was cancelled.']]);
   });
 
   it("a prompt on a task that has no pull request to update is answered with a thought that says so, and stores no feedback", async () => {
@@ -531,7 +531,7 @@ describe("no repository takes the ticket", () => {
 
   const reasons: [string, string, string, object, string, string][] = [
     ["no-team-route", "no-team-route", CONF, created({ id: "ENG-1", issue: "i-e" }), "no repository is configured for team ENG", "ENG-1"],
-    ["no-description", "no-description", CONF, created({ id: "CYR-4", issue: "i-d", context: null }), "the ticket has no description Kittu can read", "CYR-4"],
+    ["no-description", "no-description", CONF, created({ id: "DEV-4", issue: "i-d", context: null }), "the ticket has no description Kittu can read", "DEV-4"],
   ];
 
   for (const [title, reason, conf, event, words, id] of reasons) {
@@ -551,19 +551,19 @@ describe("no repository takes the ticket", () => {
   it("a config that cannot be read answers 503 and stores nothing, so the webhook is retried", async () => {
     r = offRig();
     r.state.db.exec("DROP TABLE version");
-    expect((await send(created({ id: "JUS-5", issue: "i-5" }))).status).toBe(503);
+    expect((await send(created({ id: "OPS-5", issue: "i-5" }))).status).toBe(503);
     await r.done();
     expect([tasks(), said(), cannot()]).toEqual([[], [], []]);
     expect(r.rows("SELECT id FROM event")).toEqual([]);
   });
 
-  it("an unnamed org is refused; a workspace with no app secrets is still served, it just cannot be answered", async () => {
+  it("an unnamed org is refused; a workspace with no app secrets is still served, it only cannot be answered", async () => {
     r = offRig();
     expect((await send(created({ session: "x", issue: "ix", org: "another-org", id: "ENG-1" }))).status).toBe(401); // named by no `linear` line: an unknown workspace, refused
     await r.done();
     expect([tasks(), said(), cannot()]).toEqual([[], [], []]);
     r = offRig({ LINEAR_CLIENT_SECRET__ALPHA: undefined }); // no app secrets: the ticket still becomes a task, no activity can be posted
-    expect((await send(created({ id: "CYR-9" }))).status).toBe(200);
+    expect((await send(created({ id: "DEV-9" }))).status).toBe(200);
     await r.done();
     expect(tasks()).toMatchObject([{ id: "sv-1" }]);
     expect(said()).toEqual([]);
@@ -610,7 +610,7 @@ describe("no repository takes the ticket", () => {
   });
 });
 
-// ---- the catch-up sweep (D15 of docs/kittu-coordinator-design.md, sweep.ts) ----
+// ---- the catch-up sweep (sweep.ts) ----
 
 describe("the catch-up sweep: Linear prompts no webhook delivered", () => {
   const MIN = 60_000;
@@ -619,7 +619,7 @@ describe("the catch-up sweep: Linear prompts no webhook delivered", () => {
   const listing = (prompts: Prompt[], o: { session?: string; updatedAt?: number; createdAt?: number } = {}) => (c: Call): Response | undefined => {
     if (!c.body.includes("agentSessions(first: 25")) return undefined;
     return Response.json({ data: { agentSessions: {
-      nodes: [{ id: o.session ?? "sess-1", createdAt: new Date(o.createdAt ?? Date.now() - 3600_000).toISOString(), updatedAt: new Date(o.updatedAt ?? Date.now()).toISOString(), creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "CYR-7" },
+      nodes: [{ id: o.session ?? "sess-1", createdAt: new Date(o.createdAt ?? Date.now() - 3600_000).toISOString(), updatedAt: new Date(o.updatedAt ?? Date.now()).toISOString(), creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "DEV-7" },
         activities: { nodes: [...prompts].sort((a, b) => b.at - a.at).map((p) => ({ id: p.id, createdAt: new Date(p.at).toISOString(), signal: p.signal ?? null, user: { id: p.user ?? "U-m" }, content: { body: p.body ?? "please also do x" } })) } }],
       pageInfo: { hasNextPage: false, endCursor: null },
     } } });
@@ -648,7 +648,7 @@ describe("the catch-up sweep: Linear prompts no webhook delivered", () => {
     expect(feedback()).toEqual([{ source: "linear", ref: "sess-1:prompted:a0", text: "please also do x" }, { source: "linear", ref: "sess-1:prompted:a1", text: "please also do x" }]);
     expect(r.rows("SELECT id, kind FROM event WHERE id LIKE '%prompted%' ORDER BY id")).toEqual([{ id: "linear:sess-1:prompted:a0", kind: "AgentSessionEvent.prompted" }, { id: "linear:sess-1:prompted:a1", kind: "AgentSessionEvent.prompted" }]);
     // the webhook arrives after all: a duplicate, nothing stored twice
-    const late = { type: "AgentSessionEvent", action: "prompted", organizationId: TENANT, webhookTimestamp: Date.now(), agentSession: { id: "sess-1", creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "CYR-7" } }, agentActivity: { id: "a1", userId: "U-m", body: "please also do x" } };
+    const late = { type: "AgentSessionEvent", action: "prompted", organizationId: TENANT, webhookTimestamp: Date.now(), agentSession: { id: "sess-1", creator: { id: "U-m" }, issue: { id: "issue-1", identifier: "DEV-7" } }, agentActivity: { id: "a1", userId: "U-m", body: "please also do x" } };
     expect((await send(late)).status).toBe(200);
     await r.done();
     expect(feedback()).toHaveLength(2);
@@ -667,10 +667,10 @@ describe("the catch-up sweep: Linear prompts no webhook delivered", () => {
     const member = (c: Call) => {
       if (!c.body.includes("teams(filter")) return undefined;
       const id = JSON.parse(c.body).variables.id as string;
-      return Response.json({ data: { user: { id, active: true, guest: false, app: false, teams: { nodes: id === "U-m" ? [{ key: "CYR" }] : [] } } } });
+      return Response.json({ data: { user: { id, active: true, guest: false, app: false, teams: { nodes: id === "U-m" ? [{ key: "DEV" }] : [] } } } });
     };
     const t0 = await start({ ...ON, ALLOWED_ACTORS: "linear:U-listed" }, (c) => listing(prompts)(c) ?? member(c));
-    expect(tasks()).toHaveLength(1); // U-m is a member of CYR: the created session was let in
+    expect(tasks()).toHaveLength(1); // U-m is a member of DEV: the created session was let in
     prompts = [{ id: "a1", at: t0 + MIN, user: "U-out" }, { id: "a2", at: t0 + 2 * MIN, user: "U-m" }];
     expect(await sweep(t0 + 30 * MIN)).toMatchObject({ found: 1, failed: 0 });
     expect(r.rows("SELECT id, ignored FROM event WHERE id LIKE '%prompted%' ORDER BY id")).toEqual([{ id: "linear:sess-1:prompted:a1", ignored: "actor linear:U-out" }, { id: "linear:sess-1:prompted:a2", ignored: null }]);

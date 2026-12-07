@@ -1,4 +1,4 @@
-// The channel contract (docs/channel-plugins-design.md §3): what a channel plugin (a webhook source that is also where its tasks' lines go) gives the core, and what the core gives it.
+// The channel contract: what a channel plugin (a webhook source that is also where its tasks' lines go) gives the core, and what the core gives it.
 // Self-contained (no imports), as connector/src/adapter.ts is for the runner plugins: a plugin imports only this and web-platform APIs. Nothing here names a channel.
 // Inbound (S3a): edge, tenant, normalize, admit. Outbound and the capabilities (S3b): outbound, codeHost, tracker, ownerDm, watches; the config's chat homes (S4): homeCheck. Every member here has a caller in the core; the core suites
 // reach each one through the fake channel (hub/test/fake-channel.ts), so a member nobody calls fails the build.
@@ -9,7 +9,7 @@ export type Json = Record<string, any>; // eslint-disable-line @typescript-eslin
 /** The instance's vars and secrets, by name: a plugin reads only the names it declares (`secrets`, `vars`, its `webhookSecret`). */
 export type Env = object;
 
-/** One verified webhook, in the core's neutral terms. The core decides what it does (§3.2): dedup, the actor rule, the task it belongs to, routing. */
+/** One verified webhook, in the core's neutral terms. The core decides what it does: dedup, the actor rule, the task it belongs to, routing. */
 export interface ChannelEvent {
   /** The dedup key without the kind prefix; stored as `<kind>:<id>`. */
   id: string;
@@ -170,7 +170,7 @@ export interface ChannelModule {
     signatureHeaders: string[];
     /** The headers the Worker passes on to the object (the signature's among them). */
     forward: string[];
-    /** Genuine under any one of `secrets` (the core picks them, §3.3), and fresh at `now`. */
+    /** Genuine under any one of `secrets` (the core picks them), and fresh at `now`. */
     verify(h: Headers, body: Uint8Array, now: number, secrets: string[]): Promise<Verdict>;
     /** The source's handshake: its answer, or undefined when the body is not one. Called only after a signature check passed. */
     challenge?(body: Uint8Array, h: Headers, now: number): Response | undefined;

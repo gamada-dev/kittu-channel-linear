@@ -1,4 +1,4 @@
-// The catch-up sweep (D15 of docs/kittu-coordinator-design.md): with no queue in front of the hub, a Linear prompt whose deliveries all failed (the hub down past Linear's retries, a 500, a
+// The catch-up sweep: with no queue in front of the hub, a Linear prompt whose deliveries all failed (the hub down past Linear's retries, a 500, a
 // SessionNotYet whose retries ran out) would be lost. Every SWEEP_EVERY_MS (and at once after a start) the hub lists, per Linear workspace, the agent sessions updated in the last 3 days with
 // their prompt activities (one listing, paged), and stores each prompt of a session that has a hub task, made after the session was created (not after the task: a reopened
 // ticket's task is made later than its session, and a prompt written in between is still the task's) and older than SWEEP_AGE_MS (a webhook still in flight is not
