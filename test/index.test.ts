@@ -1,6 +1,6 @@
 // The Linear channel on its own: the signature check, normalize, the activity a notice becomes, and the text sanitiser (./index.ts, ./client.ts). The host suites (hub-*.test.ts) run it on Kittu's hub.
 import { describe, expect, it } from "vitest";
-import plugin, { activityOf } from "../index.ts";
+import plugin, { activityOf, linkOf } from "../index.ts";
 import { linearText } from "../client.ts";
 import type { ChannelEvent, Json, Notice } from "../channel-contract.ts";
 
@@ -95,5 +95,19 @@ describe("linearText", () => {
       expect(out, bad).not.toMatch(/<[A-Za-z/!]/);
       expect(out, bad).not.toContain("![");
     }
+  });
+});
+
+describe("the origin's link (linkOf, the outbound's link)", () => {
+  const state = (pairs: [string, string][]) => ({ workspaces: [{ name: "alpha", channels: [{ kind: "linear", pairs }] }] });
+  it("is the issue's short URL from the workspace's slug, never the title's slug", () => {
+    expect(linkOf(state([["slug", "acme"]]), "alpha", "DEV-7")).toBe("https://linear.app/acme/issue/DEV-7");
+  });
+  it("is null without a config, the workspace, its slug, or a well-formed identifier", () => {
+    expect(linkOf(null, "alpha", "DEV-7")).toBeNull();
+    expect(linkOf(state([["slug", "acme"]]), "beta", "DEV-7")).toBeNull();
+    expect(linkOf(state([]), "alpha", "DEV-7")).toBeNull();
+    expect(linkOf(state([["slug", "ac/me"]]), "alpha", "DEV-7")).toBeNull();
+    for (const ref of [null, "dev-7", "DEV-7 title"]) expect(linkOf(state([["slug", "acme"]]), "alpha", ref)).toBeNull();
   });
 });

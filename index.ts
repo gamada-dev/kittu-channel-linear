@@ -39,6 +39,14 @@ function listed(env: Env, actor: string | null): boolean {
   return all.length === 0 || all.includes(`${KIND}:${actor}`.toLowerCase());
 }
 
+/** A Linear workspace's URL key (the `slug=` pair of its channel line). */
+const SLUG_RE = /^[a-z0-9-]{1,64}$/i;
+/** An issue's short URL in workspace `ws`, or null without the workspace's slug or a well-formed identifier. */
+export function linkOf(state: { workspaces: { name: string; channels: { kind: string; pairs: [string, string][] }[] }[] } | null, ws: string, ref: string | null): string | null {
+  const slug = state?.workspaces.find((w) => w.name === ws)?.channels.find((c) => c.kind === KIND)?.pairs.find(([k]) => k === "slug")?.[1];
+  return slug && SLUG_RE.test(slug) && ref && IDENT_RE.test(ref) ? `https://linear.app/${slug}/issue/${ref}` : null;
+}
+
 /** Thrown when Linear or the config cannot say: the webhook answers 500 and Linear delivers it again (D21). */
 const unknown = (reason: string): Error => Object.assign(new Error(reason), { reason });
 
@@ -178,6 +186,10 @@ const linear: ChannelModule = {
     async notify(ws, o, n) {
       const app = linearApp(host, env, ws);
       return app && o.thread ? app.activity(o.thread, activityOf(n)) : false;
+    },
+    /** The issue's short URL, without the title's slug (a public pull request's fixed line names the task's origin, never its title): the workspace's `slug=` pair and the issue's identifier. */
+    async link(ws, o) {
+      return linkOf(await host.config().catch(() => null), ws, o.ref);
     },
   }),
   tracker(host, env, ws) {

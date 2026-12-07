@@ -1,6 +1,7 @@
 // The channel contract: what a channel plugin (a webhook source that is also where its tasks' lines go) gives the core, and what the core gives it.
 // Self-contained (no imports), as connector/src/adapter.ts is for the runner plugins: a plugin imports only this and web-platform APIs. Nothing here names a channel.
-// Inbound (S3a): edge, tenant, normalize, admit. Outbound and the capabilities (S3b): outbound, codeHost, tracker, ownerDm, watches; the config's chat homes (S4): homeCheck. Every member here has a caller in the core; the core suites
+// Inbound (S3a): edge, tenant, normalize, admit. Outbound and the capabilities (S3b): outbound, codeHost, tracker, ownerDm, watches; the config's chat homes (S4): homeCheck; the PR conversation
+// (S6): the code host's listComments and comment, the outbound's link. Every member here has a caller in the core; the core suites
 // reach each one through the fake channel (hub/test/fake-channel.ts), so a member nobody calls fails the build.
 
 /** A parsed JSON object body. */
@@ -84,6 +85,8 @@ export interface Outbound {
   notify(ws: string, origin: Origin, n: Notice): Promise<boolean>;
   /** The origin's own marks: `seen` (the question was picked up), `unseen` (that mark taken back), `done` (answered). Never throws. */
   mark?(ws: string, origin: Origin, m: "seen" | "unseen" | "done"): Promise<void>;
+  /** A URL of the origin that names nothing private (a ticket's short URL, no title), for the fixed line a public pull request gets; null when there is none. Never throws. */
+  link?(ws: string, origin: Origin): Promise<string | null>;
 }
 
 /** A failed code-host read: `code` "no-access" when the instance cannot read the repository at all (asked again hourly), `status` 404 when the change itself is gone. */
@@ -103,6 +106,12 @@ export interface CodeHost {
   listReviewComments(repo: string, n: number, review: number): Promise<{ body: string; path: string; line: number | null; inReplyTo: number | null }[]>;
   /** The latest checks of a ref: `failed` only for a real failure. */
   listChecks(repo: string, ref: string): Promise<{ name: string; done: boolean; failed: boolean }[]>;
+  /** The change's conversation comments last updated at or after `since` (ISO 8601), oldest (lowest id) first, at most 300. `trusted`: as a review's; `self`: posted by this instance (one of its
+   * own comments, never a person's). */
+  listComments(repo: string, n: number, since: string): Promise<{ id: number; createdAt: string; body: string; author: string; trusted: boolean; self: boolean }[]>;
+  /** One conversation comment on the change, posted as this instance; the host breaks mentions in `body` and caps it. "refused": the instance may read the repository but not comment on it (the
+   * permission is not granted, or not accepted on the installation); "failed": anything else (one try). Never throws. */
+  comment(repo: string, n: number, body: string): Promise<"ok" | "refused" | "failed">;
 }
 
 /** A tracker the core's own checks raise items in (the signals watch). */

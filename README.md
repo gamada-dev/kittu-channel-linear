@@ -1,6 +1,6 @@
 # kittu-channel-linear
 
-A channel plugin for Kittu: Linear's agent sessions in, each task's progress back out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions).
+A channel plugin for Kittu: Linear's agent sessions in, each task's progress back out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions). Its outbound also gives the core an origin's link: the issue's short URL `https://linear.app/<slug>/issue/<IDENT>` (no title), which a public pull request's fixed line names.
 
 It also offers Kittu's core:
 
@@ -14,7 +14,7 @@ Nothing here logs a body, a token or a secret.
 
 | File | What |
 | --- | --- |
-| `index.ts` | the plugin module (`export default`: kind `linear`, its secrets and vars, verify, tenant, normalize, admit, outbound, tracker, watches) |
+| `index.ts` | the plugin module (`export default`: kind `linear`, its secrets and vars, verify, tenant, normalize, admit, outbound with the origin's link, tracker, watches), `linkOf` |
 | `client.ts` | Linear's GraphQL client (an app token per workspace with the client-credentials grant), `linearText` (the sanitiser for lead text) |
 | `reopen.ts`, `sweep.ts` | the two watches |
 | `channel-contract.ts` | a byte copy of Kittu's channel contract; the only thing the plugin imports from Kittu |
@@ -31,7 +31,7 @@ Nothing here logs a body, a token or a secret.
 | `LINEAR_CLIENT_ID__<WS>`, `LINEAR_CLIENT_SECRET__<WS>` | secret | the app's OAuth client; the token is minted with the client-credentials grant |
 | `ALLOWED_ACTORS` | var (core) | `linear:<user id>` entries let those users start work without a membership check; empty = everyone |
 
-The workspace's line in Kittu's config is `linear <organization id> slug=<url key>`, and a `route NAME=TEAM ...` line takes the team's key (the letters of its issue identifiers).
+The workspace's line in Kittu's config is `linear <organization id> slug=<url key>` (the slug makes the origin's link; without it there is none), and a `route NAME=TEAM ...` line takes the team's key (the letters of its issue identifiers).
 
 ## Linear app setup
 
