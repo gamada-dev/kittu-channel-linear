@@ -1,6 +1,6 @@
 # kittu-channel-linear
 
-A channel plugin for Kittu: Linear's agent sessions in, each task's progress back out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions). Its outbound also gives the core an origin's link: the issue's short URL `https://linear.app/<slug>/issue/<IDENT>` (no title), which a public pull request's fixed line names.
+A channel plugin for Kittu: Linear's agent sessions in, each task's progress back out. Delegating an issue to the Kittu app (or mentioning it) opens an agent session; the plugin checks the webhook's signature, makes the session one event for Kittu's core (a new task routed by the issue's team key, a reply, a stop, an unassign; Kittu's core pauses a task on a stop, a reply continues it, and the unassign cancels it) and posts the task's lines back on the session as activities (thoughts, an elicitation for a question, a response for the answer, errors and actions). Its outbound also gives the core an origin's link: the issue's short URL `https://linear.app/<slug>/issue/<IDENT>` (no title), which a public pull request's fixed line names.
 
 It also offers Kittu's core:
 
