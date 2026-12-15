@@ -3,7 +3,7 @@
 // their prompt activities (one listing, paged), and stores each prompt of a session that has a hub task, made after the session was created (not after the task: a reopened
 // ticket's task is made later than its session, and a prompt written in between is still the task's) and older than SWEEP_AGE_MS (a webhook still in flight is not
 // lost), that no webhook stored: exactly as the webhook would have (the Linear channel's normalize: the same event id and feedback ref, so a late webhook is a duplicate; the same actor rules,
-// ALLOWED_ACTORS or a member of the team; a `stop` cancels). Lost delegations stay the reopen watch's. No Slack sweep (D17: Delayed Events). What it found (prompts it stored and let in, not those stored `ignored`) is a count in the daily digest.
+// ALLOWED_ACTORS or a member of the team; a `stop` pauses the task, as the webhook's would). Lost delegations stay the reopen watch's. No Slack sweep (D17: Delayed Events). What it found (prompts it stored and let in, not those stored `ignored`) is a count in the daily digest.
 import type { ChannelEvent, Env, Host, HostTask, Json } from "./channel-contract.ts";
 import { linearApp } from "./client.ts";
 import { linearSpaces } from "./reopen.ts";

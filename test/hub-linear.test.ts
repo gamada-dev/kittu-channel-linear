@@ -382,7 +382,7 @@ describe("Linear team members pass the allowlist (a configured team, active, not
     expect(r.rows("SELECT COUNT(*) AS n FROM feedback")).toEqual([{ n: 0 }]);
     await send({ ...prompted("U-m", "a2"), agentActivity: { id: "a2", userId: "U-m", signal: "stop" } });
     await r.done();
-    expect(r.rows("SELECT phase FROM task")).toEqual([{ phase: "cancelled" }]);
+    expect(r.rows("SELECT phase, blocker_reason FROM task")).toEqual([{ phase: "blocked", blocker_reason: "stopped" }]); // a stop pauses
   });
 
   it("a member of a team that only another workspace's config names is refused here without asking Linear (GAM is beta's; this org is alpha's)", async () => {
@@ -471,9 +471,13 @@ describe("several repositories and workspaces, through the Worker", () => {
 describe("later events of a diverted session", () => {
   const prompted = (o: { signal?: string; session?: string } = {}) => ({ ...JSON.parse(linearBody({ action: "prompted", session: o.session ?? "sess-1", activity: "act-" + Math.random(), signal: o.signal })), organizationId: TENANT });
 
-  it("a stop cancels the task (a queued one at once, and the session is told)", async () => {
+  it("a stop pauses the task (a queued one at once, and the session is told how to go on); the unassign cancels it", async () => {
     await send(created());
     await send(prompted({ signal: "stop" }));
+    await r.done();
+    expect(tasks()[0]).toMatchObject({ phase: "blocked", blocker_reason: "stopped" });
+    expect(said().at(-1)).toEqual(["sess-1", "response", 'sv-1 "DEV-7 Fix it" is paused. Reply here to continue it, or remove Kittu as the issue\'s delegate to cancel it.']);
+    await send({ type: "AppUserNotification", action: "issueUnassignedFromYou", organizationId: TENANT, webhookTimestamp: Date.now(), notification: { issue: { id: "issue-1" } } });
     await r.done();
     expect(tasks()[0].phase).toBe("cancelled");
     expect(said().at(-1)).toEqual(["sess-1", "error", 'sv-1 "DEV-7 Fix it" was cancelled.']);
@@ -677,13 +681,13 @@ describe("the catch-up sweep: Linear prompts no webhook delivered", () => {
     expect(feedback().map((f) => f.ref)).toEqual(["sess-1:prompted:a2"]);
   });
 
-  it("a lost stop cancels the task", async () => {
+  it("a lost stop pauses the task", async () => {
     let prompts: Prompt[] = [];
     const t0 = await start(ON, (c) => listing(prompts)(c), false); // still queued
     prompts = [{ id: "a-stop", at: t0 + MIN, signal: "stop", body: "" }];
     expect(await sweep(t0 + 30 * MIN)).toMatchObject({ found: 1 });
     await r.done();
-    expect(tasks()).toMatchObject([{ phase: "cancelled" }]);
+    expect(tasks()).toMatchObject([{ phase: "blocked", blocker_reason: "stopped" }]);
   });
 
   it("a failed listing stores nothing, counts the workspace as failed and logs one line an hour; a session with no hub task, or one updated over 3 days ago, is not read", async () => {
