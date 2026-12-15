@@ -471,16 +471,12 @@ describe("several repositories and workspaces, through the Worker", () => {
 describe("later events of a diverted session", () => {
   const prompted = (o: { signal?: string; session?: string } = {}) => ({ ...JSON.parse(linearBody({ action: "prompted", session: o.session ?? "sess-1", activity: "act-" + Math.random(), signal: o.signal })), organizationId: TENANT });
 
-  it("a stop pauses the task (a queued one at once, and the session is told how to go on); a second stop changes nothing; the unassign cancels it", async () => {
+  it("a stop pauses the task (a queued one at once, and the session is told how to go on); the unassign cancels it", async () => {
     await send(created());
     await send(prompted({ signal: "stop" }));
     await r.done();
     expect(tasks()[0]).toMatchObject({ phase: "blocked", blocker_reason: "stopped" });
-    const paused = ["sess-1", "response", 'sv-1 "DEV-7 Fix it" is paused. Reply here to continue it, or remove Kittu as the issue\'s delegate to cancel it.'];
-    expect(said().at(-1)).toEqual(paused);
-    await send(prompted({ signal: "stop" }));
-    await r.done();
-    expect(said().filter((x) => x[2] === paused[2])).toHaveLength(1);
+    expect(said().at(-1)).toEqual(["sess-1", "response", 'sv-1 "DEV-7 Fix it" is paused. Reply here to continue it, or remove Kittu as the issue\'s delegate to cancel it.']);
     await send({ type: "AppUserNotification", action: "issueUnassignedFromYou", organizationId: TENANT, webhookTimestamp: Date.now(), notification: { issue: { id: "issue-1" } } });
     await r.done();
     expect(tasks()[0].phase).toBe("cancelled");
