@@ -288,7 +288,7 @@ describe("a routable session", () => {
     expect(tasks()).toMatchObject([{ id: "sv-1", title: "DEV-7 Fix it", text: context(), criteria: "[]", repo: "", hc_project: "kittu", runner: "fake", src_kind: "linear", src_ws: "alpha", phase: "queued", src_thread: "sess-1", src_item: "issue-1", src_ref: "DEV-7" }]);
     expect(r.rows("SELECT kind FROM event")).toEqual([{ kind: "AgentSessionEvent.created" }]);
     // no connector granted the route's pool is online: the task waits, and its session hears so once (the Mac may sleep)
-    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."], ["sess-1", "thought", OFFLINE("kittu")]]);
+    expect(said()).toEqual([["sess-1", "thought", "Kittu took this."], ["sess-1", "thought", OFFLINE("kittu")]]);
     expect(r.state.alarm).not.toBeNull(); // the alarm starts it
   });
 
@@ -306,7 +306,7 @@ describe("a routable session", () => {
     await send(created({ session: "b" }));
     await r.done();
     expect(tasks()).toHaveLength(1);
-    expect(said()).toEqual([["a", "thought", "Kittu took this; task sv-1."], ["a", "thought", OFFLINE("kittu")], ["b", "response", "Kittu is already working on this as sv-1."]]);
+    expect(said()).toEqual([["a", "thought", "Kittu took this."], ["a", "thought", OFFLINE("kittu")], ["b", "response", "Kittu is already working on this."]]);
     // once the task is over a new session is a new task
     r.state.db.exec("UPDATE task SET phase = 'done'");
     await send(created({ session: "c" }));
@@ -476,11 +476,11 @@ describe("later events of a diverted session", () => {
     await send(prompted({ signal: "stop" }));
     await r.done();
     expect(tasks()[0]).toMatchObject({ phase: "blocked", blocker_reason: "stopped" });
-    expect(said().at(-1)).toEqual(["sess-1", "response", 'sv-1 "DEV-7 Fix it" is paused. Reply here to continue it, or remove Kittu as the issue\'s delegate to cancel it.']);
+    expect(said().at(-1)).toEqual(["sess-1", "response", '"DEV-7 Fix it" is paused. Reply here to continue it, or remove Kittu as the issue\'s delegate to cancel it.']);
     await send({ type: "AppUserNotification", action: "issueUnassignedFromYou", organizationId: TENANT, webhookTimestamp: Date.now(), notification: { issue: { id: "issue-1" } } });
     await r.done();
     expect(tasks()[0].phase).toBe("cancelled");
-    expect(said().at(-1)).toEqual(["sess-1", "error", 'sv-1 "DEV-7 Fix it" was cancelled.']);
+    expect(said().at(-1)).toEqual(["sess-1", "error", '"DEV-7 Fix it" was cancelled.']);
   });
 
   it("the issue's unassign notification cancels it at once, an active task too, and the session is told", async () => {
@@ -489,7 +489,7 @@ describe("later events of a diverted session", () => {
     await send({ type: "AppUserNotification", action: "issueUnassignedFromYou", organizationId: TENANT, webhookTimestamp: Date.now(), notification: { issue: { id: "issue-1" } } });
     await r.done();
     expect(tasks()[0]).toMatchObject({ phase: "cancelled" });
-    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."], ["sess-1", "error", 'sv-1 "DEV-7 Fix it" was cancelled.']]);
+    expect(said()).toEqual([["sess-1", "thought", "Kittu took this."], ["sess-1", "error", '"DEV-7 Fix it" was cancelled.']]);
   });
 
   it("a prompt on a task that has no pull request to update is answered with a thought that says so, and stores no feedback", async () => {
@@ -497,7 +497,7 @@ describe("later events of a diverted session", () => {
     await send(prompted());
     await send(prompted());
     await r.done();
-    expect(said().slice(2)).toEqual([2, 3].map(() => ["sess-1", "thought", "Task sv-1 takes no reply yet: it has not started."])); // after the ack and the offline line
+    expect(said().slice(2)).toEqual([2, 3].map(() => ["sess-1", "thought", "This task takes no reply yet: it has not started."])); // after the ack and the offline line
     expect(r.rows("SELECT COUNT(*) AS n FROM feedback")).toEqual([{ n: 0 }]);
   });
 
@@ -507,7 +507,7 @@ describe("later events of a diverted session", () => {
     await send(prompted());
     await r.done();
     expect(r.rows("SELECT task_id, source FROM feedback")).toEqual([{ task_id: "sv-1", source: "linear" }]);
-    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."]]);
+    expect(said()).toEqual([["sess-1", "thought", "Kittu took this."]]);
   });
 
   it("an event of a session that is not a task's starts nothing", async () => {
@@ -578,7 +578,7 @@ describe("no repository takes the ticket", () => {
     await send(created({ labels: ["bug", "sandbox-two"] }));
     await r.done();
     expect(tasks()).toMatchObject([{ id: "sv-1", hc_project: "kittu", runner: "fake" }]);
-    expect(said()).toEqual([["sess-1", "thought", "Kittu took this; task sv-1."]]);
+    expect(said()).toEqual([["sess-1", "thought", "Kittu took this."]]);
     expect(cannot()).toEqual([]);
   });
 

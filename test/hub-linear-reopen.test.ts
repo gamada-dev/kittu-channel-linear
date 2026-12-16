@@ -141,7 +141,7 @@ describe("the hub's reopen run", () => {
     expect(r.marker("id1")).toEqual({ marker: "h1", phase: "done", ws: "alpha" });
     expect(r.tasks()).toMatchObject([{ id: "sv-1", phase: "queued", src_thread: "new-1", src_item: "id1" }]);
     expect(r.state.alarm).not.toBeNull();
-    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "thought", body: "Kittu took this; task sv-1." } }]);
+    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "thought", body: "Kittu took this." } }]);
     const filter = JSON.parse(calls.find((c) => c.body.includes("issues("))!.body).variables.filter;
     expect(filter).toEqual({ team: { key: { in: ["DEV"] } }, state: { type: { in: ["started", "unstarted"] } }, delegate: { id: { eq: ME } } });
     // one log line, counts only
@@ -195,7 +195,7 @@ describe("the hub's reopen run", () => {
     expect(creates()).toEqual([]);
     expect(r.marker("id1").marker).toBe("lost:sA");
     expect(r.tasks()).toMatchObject([{ src_thread: "sA" }]);
-    expect(posted()).toEqual([{ agentSessionId: "sA", content: { type: "thought", body: "Kittu took this; task sv-1." } }]);
+    expect(posted()).toEqual([{ agentSessionId: "sA", content: { type: "thought", body: "Kittu took this." } }]);
   });
 
   it("lost delegation with another app's pending session: a new session is created", async () => {
@@ -353,7 +353,7 @@ describe("the hub's reopen run", () => {
         expect(await r.run()).toMatchObject({ reopened: 1, pr_open: 0, failed: 0 });
         expect(r.gh.pulls).toBe(0);
         expect(creates()).toHaveLength(1);
-        expect(posted().map((p) => p.content.body)).toEqual(["Kittu took this; task sv-2."]); // the ack of the new task, not the PR-open reply
+        expect(posted().map((p) => p.content.body)).toEqual(["Kittu took this."]); // the ack of the new task, not the PR-open reply
         expect(r.q("SELECT id, runner, hc_project FROM task WHERE id = 'sv-2'")).toEqual([{ id: "sv-2", runner: "fake", hc_project: "kittu" }]);
       }
     });
@@ -449,7 +449,7 @@ describe("the watcher and the webhook for its own session", () => {
     const { out } = await racing(r, () => hook(r, { session: "other-session" }));
     expect(out.task).toBe("sv-1");
     expect(r.tasks()).toMatchObject([{ src_thread: "other-session" }]);
-    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "response", body: "Kittu is already working on this as sv-1." } }]);
+    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "response", body: "Kittu is already working on this." } }]);
   });
 
   it("the webhook arrives first and routes nowhere (no description): stored without a reply; the watcher then routes the issue itself and starts the task", async () => {
@@ -458,7 +458,7 @@ describe("the watcher and the webhook for its own session", () => {
     expect(out.notes).toEqual([]);
     expect(ignored(r, "new-1")).toBe("reopen watcher");
     expect(r.tasks()).toMatchObject([{ src_thread: "new-1" }]);
-    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "thought", body: "Kittu took this; task sv-1." } }]);
+    expect(posted()).toEqual([{ agentSessionId: "new-1", content: { type: "thought", body: "Kittu took this." } }]);
   });
 
   it("the webhook arrives after the watcher started: no new task, no note", async () => {
