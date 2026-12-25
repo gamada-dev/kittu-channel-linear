@@ -373,6 +373,8 @@ type Link = NonNullable<Notice["links"]>[number];
 const vouched = (links: Link[]): Link[] => links.filter((l) => /^[^\[\]()\n\r]+$/.test(l.label) && /^https:\/\/[^\s|<>()\[\]]+$/.test(l.url));
 /** The exact text that renders as a link: matched whole, so the label is always the core's. */
 const literal = (l: Link): string => `[${l.label}](${l.url})`;
+/** A vouched link as posted: no `@` in its label mentions, and no `_` at a word's edge (`__init__.py`) reads as emphasis. */
+const posted = (l: Link): string => literal({ label: l.label.replace(/@/g, "@\u200d").replace(/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, "\\_"), url: l.url });
 
 /** The only text that reaches Linear. Control characters out; every tag-like `<x` (tags, comments, autolinks) broken with a zero-width space and shown as text; Markdown images become their alt
  * text (and any `![` left, as in reference-style images, is broken so nothing renders as an image); links show their URL as text (`[t](u)` -> `t (u)`) and reference definitions are broken, so no
@@ -393,7 +395,7 @@ export function linearText(s: string, max = LINEAR_ANSWER_MAX, links: Link[] = [
     .trim()
     .replace(/(!?)\0(\d+)\0/g, (_, bang: string, i: string) => {
       const l = kept[Number(i)]!;
-      return `${bang && "!\u200b"}${literal({ label: l.label.replace(/@/g, "@\u200d"), url: l.url })}`; // never an image
+      return `${bang && "!\u200b"}${posted(l)}`; // never an image
     });
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }

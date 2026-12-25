@@ -110,6 +110,10 @@ describe("linearText with the core's links", () => {
     expect(text(`[click here](${A.url})`)).toBe(`click here (${A.url})`);
     expect(text("a \u00000\u0000 b")).toBe("a 0 b");
   });
+  it("escapes an underscore at a word's edge in a vouched link's label, so it is not emphasis", () => {
+    const l = { label: "a_b/__init__.py:5", url: "https://x.io/a_b/__init__.py" };
+    expect(text(`[${l.label}](${l.url})`, [l])).toBe(`[a_b/\\_\\_init\\_\\_.py:5](${l.url})`);
+  });
   it("a model's label cannot ride on a vouched link, and it is never an image", () => {
     expect(text(`[evil ${LINK}`)).toBe(`[evil ${LINK}`);
     expect(text(`!${LINK}`)).toBe(`!\u200b${LINK}`);
