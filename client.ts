@@ -2,7 +2,7 @@
 // The token is the same production Kittu app's of that workspace, minted with the client-credentials grant. Its scopes are those of Kittu's Linear apps plus `read`: an
 // authorization-code grant always carries read, client credentials do not (without it every read answered FORBIDDEN).
 // Nothing here logs a token, a secret or Linear's text: logs carry steps and HTTP statuses.
-import type { Env, Host } from "./channel-contract.ts";
+import type { Env, Host, Notice } from "./channel-contract.ts";
 import type { ReopenIssue, Session } from "./reopen.ts";
 import type { SweepSession, SweepSource } from "./sweep.ts";
 
@@ -367,18 +367,35 @@ export const LINEAR_ANSWER_MAX = 4000;
 const CTRL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
 const clean = (s: string): string => s.replace(CTRL, "").replace(/\r\n?/g, "\n");
 
+type Link = NonNullable<Notice["links"]>[number];
+
+/** The core's links that have the contract's shape; any other pair is ignored. */
+const vouched = (links: Link[]): Link[] => links.filter((l) => /^[^\[\]()\n\r]+$/.test(l.label) && /^https:\/\/[^\s|<>()\[\]]+$/.test(l.url));
+/** The exact text that renders as a link: matched whole, so the label is always the core's. */
+const literal = (l: Link): string => `[${l.label}](${l.url})`;
+/** A vouched link as posted: no `@` in its label mentions, and no `_` at a word's edge (`__init__.py`) reads as emphasis. */
+const posted = (l: Link): string => literal({ label: l.label.replace(/@/g, "@\u200d").replace(/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, "\\_"), url: l.url });
+
 /** The only text that reaches Linear. Control characters out; every tag-like `<x` (tags, comments, autolinks) broken with a zero-width space and shown as text; Markdown images become their alt
  * text (and any `![` left, as in reference-style images, is broken so nothing renders as an image); links show their URL as text (`[t](u)` -> `t (u)`) and reference definitions are broken, so no
- * link hides its target; `@` mentions are neutralised with a zero-width joiner; cut to LINEAR_ANSWER_MAX. */
-export function linearText(s: string, max = LINEAR_ANSWER_MAX): string {
-  const t = clean(s)
+ * link hides its target; `@` mentions are neutralised with a zero-width joiner; cut to LINEAR_ANSWER_MAX. The one exception: the exact `[label](url)` of a link the core built
+ * (`links`) stays a link. */
+export function linearText(s: string, max = LINEAR_ANSWER_MAX, links: Link[] = []): string {
+  const kept = vouched(links);
+  // set aside before every pass; clean() left no NUL, so no text can forge a placeholder
+  const t = kept
+    .reduce((held, l, i) => held.replaceAll(literal(l), `\0${i}\0`), clean(s))
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, "$1 ($2)")
     .replace(/!\[/g, "!\u200b[")
-    .replace(/^([ \t>*+\-\d.)]*)(\[[^\]]+\]:)/gm, "$1\u200b$2") // also inside a quote or list item
+    .replace(/^([ \t>*+\-\d.)]*)(\[(?:\\[\s\S]|[^\]\\])+\]:)/gm, "$1\u200b$2") // also inside a quote or list item, and with `\]` in its label
     .replace(/\]\(/g, "]\u200b(") // what the passes above left (nested brackets): break it, do not pattern-match it again
     .replace(/<(?=[A-Za-z/!])/g, "<\u200b") // every tag-like `<x` is shown as text, never rendered: `<issue>` stays visible, `<img ...>` cannot render
     .replace(/@/g, "@\u200d")
-    .trim();
+    .trim()
+    .replace(/(!?)\0(\d+)\0/g, (_, bang: string, i: string) => {
+      const l = kept[Number(i)]!;
+      return `${bang && "!\u200b"}${posted(l)}`; // never an image
+    });
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }

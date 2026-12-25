@@ -69,10 +69,14 @@ export interface Notice {
   /** ack: a webhook's acknowledgement; progress: any other fixed line; ask: a gate or a question waiting for the person; final: the task's answer; error: it stopped or failed; action: a step
    * the task took (`action`). */
   mode: "ack" | "progress" | "ask" | "final" | "error" | "action";
-  /** Fixed words, or the lead's text (untrusted: the plugin sanitises it). */
+  /** Markdown: fixed words, or the lead's text in them (untrusted: the plugin sanitises it). */
   text: string;
   /** Posted instead when `text` renders to nothing in the channel (the lead's answer was only markup). */
   fallback?: string;
+  /** Links the core built (an answer's citations). A plugin renders a link only where `text` holds the exact literal `[label](url)` of one of these, never by pattern, and
+   * every other link as it would without them; a pair whose label has `[`, `]`, `(`, `)` or a line break, or whose url is not `https://` without spaces, `|`, `<`, `>`, brackets
+   * or parentheses, is ignored. */
+  links?: { label: string; url: string }[];
   /** The task is finished: a progress line is the last word, not a sign of life. */
   finished: boolean;
   action?: { label: string; parameter: string };

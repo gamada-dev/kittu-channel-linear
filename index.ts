@@ -79,7 +79,7 @@ export const REPLY_LINE = "Reply here to approve or answer.";
  * response; an error and an action keep their own types. Every text goes through linearText. */
 export function activityOf(n: Notice): ActivityContent {
   if (n.mode === "action") return { type: "action", action: n.action?.label ?? n.text, parameter: n.action?.parameter ?? "" };
-  const body = linearText(n.text) || (n.fallback ? linearText(n.fallback) : "");
+  const body = linearText(n.text, undefined, n.links) || (n.fallback ? linearText(n.fallback) : "");
   if (n.mode === "ask") return { type: "elicitation", body: [body, REPLY_LINE].filter(Boolean).join("\n\n") };
   if (n.mode === "final") return { type: "response", body };
   if (n.mode === "error") return { type: "error", body };
