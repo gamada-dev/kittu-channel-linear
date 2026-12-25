@@ -80,6 +80,8 @@ describe("linearText", () => {
     expect(ref).not.toMatch(/^\[ref\]:/m);
     expect(linearText("a <img src=x onerror=y> b <b>bold</b> <!-- hidden --> c")).toBe("a <\u200bimg src=x onerror=y> b <\u200bb>bold<\u200b/b> <\u200b!-- hidden --> c");
     expect(linearText("> [ref]: https://evil\n- [r2]: https://evil")).toBe("> \u200b[ref]: https://evil\n- \u200b[r2]: https://evil");
+    // a label with an escaped bracket is a reference definition too
+    expect(linearText("[click][a\\]]\n\n[a\\]]: https://evil")).toBe("[click][a\\]]\n\n\u200b[a\\]]: https://evil");
     expect(linearText("is the <issue> block the ticket?")).toBe("is the <\u200bissue> block the ticket?"); // tag-like text stays visible
     expect(linearText("[click here](https://evil/steal)")).toBe("click here (https://evil/steal)");
     expect(linearText("[x](https://a/b \"title\")")).toBe("x (https://a/b)");
@@ -95,6 +97,30 @@ describe("linearText", () => {
       expect(out, bad).not.toMatch(/<[A-Za-z/!]/);
       expect(out, bad).not.toContain("![");
     }
+  });
+});
+
+describe("linearText with the core's links", () => {
+  const A = { label: "src/a.ts:1", url: "https://github.com/o/r/blob/abc/src/a.ts#L1" };
+  const LINK = `[${A.label}](${A.url})`;
+  const text = (s: string, links = [A]) => linearText(s, undefined, links);
+
+  it("keeps a vouched link; any other link still shows its URL", () => {
+    expect(text(`- one (${LINK}) [click](https://evil)`)).toBe(`- one (${LINK}) click (https://evil)`);
+    expect(text(`[click here](${A.url})`)).toBe(`click here (${A.url})`);
+    expect(text("a \u00000\u0000 b")).toBe("a 0 b");
+  });
+  it("a model's label cannot ride on a vouched link, and it is never an image", () => {
+    expect(text(`[evil ${LINK}`)).toBe(`[evil ${LINK}`);
+    expect(text(`!${LINK}`)).toBe(`!\u200b${LINK}`);
+    expect(text(`![alt ${LINK}](x)`)).toBe(`alt ${LINK}`);
+  });
+  it("ignores a pair whose label or URL breaks the shape", () => {
+    expect(text("[a(b)](https://x.io)", [{ label: "a(b)", url: "https://x.io" }])).not.toContain("](https");
+    expect(text("[a](http://x.io)", [{ label: "a", url: "http://x.io" }])).toBe("a (http://x.io)");
+  });
+  it("keeps the link in the activity of a notice", () => {
+    expect(activityOf({ mode: "final", text: LINK, finished: true, task: null, id: "k", links: [A] } as Notice)).toEqual({ type: "response", body: LINK });
   });
 });
 
